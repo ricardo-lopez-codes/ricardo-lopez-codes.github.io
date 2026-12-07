@@ -2500,7 +2500,7 @@ body[data-current_section="kv"] .Projects__overlayContainer {
   background: rgba(4, 9, 20, 0.75);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  z-index: 10000;
+  z-index: 1000000;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -6016,12 +6016,12 @@ const projectContributors = {
       }
       modalFooter.innerHTML = footerHTML;
 
-      backdrop.setAttribute('data-open', 'true');
-      backdrop.setAttribute('aria-hidden', 'false');
-      document.body.style.overflow = 'hidden';
       if (window.lenis) {
         try { window.lenis.stop(); } catch(e){}
       }
+      backdrop.setAttribute('data-open', 'true');
+      backdrop.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
       if (shouldPushState) {
         const targetPath = '/projects/' + projectId;
         if (window.location.pathname !== targetPath) {
@@ -6086,13 +6086,14 @@ const projectContributors = {
       }
     });
 
-    document.querySelectorAll('[data-project-btn]').forEach(function(btn) {
+    document.addEventListener('click', function(e) {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-project-btn]') : null;
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
       const id = btn.getAttribute('data-project-btn');
-      btn.addEventListener('click', function(e) {
-        e.preventDefault();
-        openModal(id, true);
-      });
-    });
+      if (id) openModal(id, true);
+    }, true);
   }
 
   if (document.readyState === 'loading') {
