@@ -2500,7 +2500,7 @@ body[data-current_section="kv"] .Projects__overlayContainer {
   background: rgba(4, 9, 20, 0.75);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  z-index: 9999999 !important;
+  z-index: 2147483647 !important;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -2511,9 +2511,10 @@ body[data-current_section="kv"] .Projects__overlayContainer {
   padding: 20px;
 }
 .ProjectModal__backdrop[data-open="true"] {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  display: flex !important;
 }
 .ProjectModal__contributors {
   display: flex;
@@ -5748,6 +5749,9 @@ Architect worlds<br>that move hearts and spark hope.
         isSlowScrollActive = inProjects;
         applyLenisScrollScale(inProjects ? 0.5 : 1);
       }
+      if (inProjects && !document.body.getAttribute('data-current_section')) {
+        document.body.setAttribute('data-current_section', 'mission');
+      }
 
       if (totalScrollable > 0 && rect.top <= 0 && rect.bottom >= windowHeight) {
         const scrolled = -rect.top;
@@ -6024,6 +6028,11 @@ const projectContributors = {
       }
       backdrop.setAttribute('data-open', 'true');
       backdrop.setAttribute('aria-hidden', 'false');
+      backdrop.style.display = 'flex';
+      backdrop.style.opacity = '1';
+      backdrop.style.visibility = 'visible';
+      backdrop.style.pointerEvents = 'auto';
+      backdrop.style.zIndex = '2147483647';
       document.body.style.overflow = 'hidden';
       if (shouldPushState) {
         const targetPath = '/projects/' + projectId;
@@ -6036,6 +6045,10 @@ const projectContributors = {
     function closeModal(shouldPushState) {
       backdrop.removeAttribute('data-open');
       backdrop.setAttribute('aria-hidden', 'true');
+      backdrop.style.opacity = '';
+      backdrop.style.visibility = '';
+      backdrop.style.pointerEvents = '';
+      backdrop.style.display = '';
       document.body.style.overflow = '';
       if (window.lenis) {
         try { window.lenis.start(); } catch(e){}
@@ -6100,6 +6113,7 @@ const projectContributors = {
       if (!btn) return;
       e.preventDefault();
       e.stopPropagation();
+      e.stopImmediatePropagation();
       const id = btn.getAttribute('data-project-btn');
       if (id) openModal(id, true);
     }, true);
@@ -6398,6 +6412,9 @@ const projectContributors = {
     const originalWindowOpen = window.open;
     window.open = function(url, target, features) {
       if (typeof url === 'string' && Object.prototype.hasOwnProperty.call(hackathonDataByUrl, url)) {
+        if (document.body.getAttribute('data-current_section') === 'mission') {
+          return null;
+        }
         openHackathonModal(hackathonDataByUrl[url]);
         return null;
       }
