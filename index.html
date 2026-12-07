@@ -2495,12 +2495,12 @@ body[data-current_section="kv"] .Projects__overlayContainer {
 <style id="project-modal-styles">
 /* Project Details Modal Backdrop */
 .ProjectModal__backdrop {
-  position: fixed;
-  inset: 0;
+  position: fixed !important;
+  inset: 0 !important;
   background: rgba(4, 9, 20, 0.75);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  z-index: 1000000;
+  z-index: 9999999 !important;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -5892,6 +5892,9 @@ const projectContributors = {
     const modalFooter = document.getElementById('modal-footer');
     
     if (!backdrop) return;
+    if (backdrop.parentElement !== document.body) {
+      document.body.appendChild(backdrop);
+    }
 
     function openModal(projectId, shouldPushState) {
       const data = window.__projectsData[projectId];
@@ -6085,6 +6088,12 @@ const projectContributors = {
         closeModal(true);
       }
     });
+
+    document.addEventListener('mousedown', function(e) {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-project-btn]') : null;
+      if (!btn) return;
+      e.preventDefault();
+    }, true);
 
     document.addEventListener('click', function(e) {
       const btn = e.target && e.target.closest ? e.target.closest('[data-project-btn]') : null;
@@ -6585,7 +6594,8 @@ const projectContributors = {
     const normalized = (pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
     const match = normalized.match(/^\/projects\/([^/]+)$/);
     if (!match) return null;
-    const slug = match[1];
+    const rawSlug = match[1];
+    const slug = rawSlug === 'spingen-2-0' ? 'spingen' : rawSlug;
     if (window.__projectsData && Object.prototype.hasOwnProperty.call(window.__projectsData, slug)) {
       return slug;
     }
@@ -6742,8 +6752,16 @@ const projectContributors = {
 
   window.addEventListener('popstate', function(e) {
     const projectSlug = getProjectFromPath(window.location.pathname);
+    const projectsEl = getSectionElement('projects');
+    const projectsRect = projectsEl ? projectsEl.getBoundingClientRect() : null;
+    const alreadyInProjects = projectsRect && projectsRect.top <= window.innerHeight * 0.5 && projectsRect.bottom >= window.innerHeight * 0.5;
     if (projectSlug) {
-      navigateToSection('projects', false);
+      if (!alreadyInProjects) {
+        navigateToSection('projects', false);
+      } else {
+        lastSyncedSection = 'projects';
+        syncActiveNav('projects');
+      }
       if (window.openProjectModalById) {
         window.openProjectModalById(projectSlug, false);
       }
@@ -6753,9 +6771,19 @@ const projectContributors = {
       const projectModalBackdrop = document.getElementById('project-modal-backdrop');
       if (projectModalBackdrop && projectModalBackdrop.getAttribute('data-open') === 'true') {
         window.closeProjectModal(false);
+        if (alreadyInProjects) {
+          lastSyncedSection = 'projects';
+          syncActiveNav('projects');
+          return;
+        }
       }
     }
     const sectionId = getSectionFromPath(window.location.pathname) || (e.state && e.state.section) || 'about';
+    if (sectionId === 'projects' && alreadyInProjects) {
+      lastSyncedSection = 'projects';
+      syncActiveNav('projects');
+      return;
+    }
     navigateToSection(sectionId, false);
   });
 
@@ -6918,6 +6946,9 @@ const projectContributors = {
     const modalFooter = document.getElementById('modal-footer');
 
     if (!backdrop) return;
+    if (backdrop.parentElement !== document.body) {
+      document.body.appendChild(backdrop);
+    }
 
     modalNum.textContent = data.num;
     modalCat.textContent = data.category;
