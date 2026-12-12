@@ -3876,7 +3876,7 @@ a.ProjectModal__contributorChip:hover {
   .Works__item .Works__item_title_link {
     display: inline-block !important;
     color: #ffffff !important;
-    white-space: nowrap !important;
+    white-space: pre !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     max-width: 100% !important;
@@ -4632,7 +4632,7 @@ Architect worlds<br>that move hearts and spark hope.
     </div>
     <!-- 2. Event Name (Main Title Line) -->
     <h3 class="Works__item_title achievement__title" data-works_title>
-      <a href="https://lnkd.in/p/gmiWs8iw" class="Works__item_title_link" target="_blank" rel="noopener noreferrer">MICRONEX '25</a>
+      <a href="https://lnkd.in/p/gmiWs8iw" class="Works__item_title_link" target="_blank" rel="noopener noreferrer">MICRONEX'25</a>
     </h3>
     <!-- 3. College / Institution Name (Location Line) -->
     <p class="Works__item_title_ja achievement__venue">SIMATS Engineering - Paper Presentation</p>
@@ -7410,7 +7410,14 @@ const projectContributors = {
     var touchStartY = 0;
     var touchEndX = 0;
     var touchEndY = 0;
-    var minSwipeDistance = 35; // Minimum horizontal delta in px
+    var minSwipeDistance = 40;
+
+    function isInAchievementsView() {
+      var currentSection = document.body.getAttribute('data-current_section');
+      if (currentSection && currentSection !== 'works') return false;
+      var rect = container.getBoundingClientRect();
+      return rect.top <= window.innerHeight * 0.65 && rect.bottom >= window.innerHeight * 0.35;
+    }
 
     function setActiveCard(index) {
       if (!isMobile()) return;
@@ -7435,40 +7442,69 @@ const projectContributors = {
       });
     }
 
-    // Set initial card (first card active) on mobile immediately
-    if (isMobile()) {
-      setActiveCard(0);
+    function syncActiveCardFromScroll() {
+      if (!isMobile()) return;
+      if (!isInAchievementsView()) {
+        setActiveCard(-1);
+        return;
+      }
+      var scrollItems = document.querySelectorAll('.Works__scroll_item');
+      if (!scrollItems || scrollItems.length === 0) {
+        setActiveCard(-1);
+        return;
+      }
+      var firstRect = scrollItems[0].getBoundingClientRect();
+      var lastRect = scrollItems[scrollItems.length - 1].getBoundingClientRect();
+      var centerY = window.innerHeight * 0.5;
+      if (firstRect.top > window.innerHeight * 0.85 || lastRect.bottom < window.innerHeight * 0.15) {
+        setActiveCard(-1);
+        return;
+      }
+      var currentIndex = 0;
+      var closestDist = Infinity;
+      scrollItems.forEach(function(el, idx) {
+        var rect = el.getBoundingClientRect();
+        var itemCenter = rect.top + rect.height * 0.5;
+        var dist = Math.abs(itemCenter - centerY);
+        if (dist < closestDist) {
+          closestDist = dist;
+          currentIndex = idx;
+        }
+      });
+      setActiveCard(currentIndex);
     }
 
-    container.addEventListener('touchstart', function(e) {
-      if (!isMobile() || !e.touches || !e.touches[0]) return;
+    if (isMobile()) {
+      syncActiveCardFromScroll();
+    }
+
+    document.addEventListener('touchstart', function(e) {
+      if (!isMobile() || !isInAchievementsView() || !e.touches || !e.touches[0]) return;
       touchStartX = e.touches[0].clientX;
       touchStartY = e.touches[0].clientY;
       touchEndX = touchStartX;
       touchEndY = touchStartY;
     }, { passive: true });
 
-    container.addEventListener('touchmove', function(e) {
+    document.addEventListener('touchmove', function(e) {
       if (!isMobile() || !e.touches || !e.touches[0]) return;
       touchEndX = e.touches[0].clientX;
       touchEndY = e.touches[0].clientY;
     }, { passive: true });
 
-    container.addEventListener('touchend', function(e) {
-      if (!isMobile()) return;
-      var deltaX = touchStartX - touchEndX;
-      var deltaY = touchStartY - touchEndY;
+    document.addEventListener('touchend', function(e) {
+      if (!isMobile() || !isInAchievementsView()) return;
+      var deltaX = touchEndX - touchStartX;
+      var deltaY = touchEndY - touchStartY;
+      if (Math.abs(deltaX) < 10) return;
 
-      // Check threshold and ensure horizontal swipe intent
-      if (Math.abs(deltaX) >= minSwipeDistance && Math.abs(deltaX) > Math.abs(deltaY) * 1.1) {
+      if (Math.abs(deltaX) >= minSwipeDistance && Math.abs(deltaX) > Math.abs(deltaY)) {
         var scrollItems = document.querySelectorAll('.Works__scroll_item');
         if (!scrollItems || scrollItems.length === 0) return;
 
-        // Determine current active item index based on viewport position
         var currentIndex = 0;
         var closestDist = Infinity;
         var centerY = window.innerHeight * 0.5;
-
         scrollItems.forEach(function(el, idx) {
           var rect = el.getBoundingClientRect();
           var itemCenter = rect.top + rect.height * 0.5;
@@ -7479,24 +7515,16 @@ const projectContributors = {
           }
         });
 
-        var targetIndex = currentIndex;
-        if (deltaX > 0) {
-          // Swipe Left -> Next achievement
-          targetIndex = Math.min(scrollItems.length - 1, currentIndex + 1);
-        } else {
-          // Swipe Right -> Previous achievement
-          targetIndex = Math.max(0, currentIndex - 1);
-        }
+        var targetIndex = deltaX < 0
+          ? Math.min(scrollItems.length - 1, currentIndex + 1)
+          : Math.max(0, currentIndex - 1);
 
         if (targetIndex !== currentIndex && scrollItems[targetIndex]) {
-          // Pre-isolate active card container immediately to eliminate transition ghosting
           setActiveCard(targetIndex);
-
           var targetEl = scrollItems[targetIndex];
           var targetY = targetEl.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop);
-
           if (window.lenis && typeof window.lenis.scrollTo === 'function') {
-            window.lenis.scrollTo(targetY, { duration: 0.22 });
+            window.lenis.scrollTo(targetY, { duration: 0.25 });
           } else {
             window.scrollTo({ top: targetY, behavior: 'smooth' });
           }
@@ -7504,42 +7532,31 @@ const projectContributors = {
       }
     }, { passive: true });
 
-    // Also monitor scroll to keep active card isolated during native scrolling
     var scrollTicking = false;
     window.addEventListener('scroll', function() {
       if (!isMobile() || scrollTicking) return;
       scrollTicking = true;
       requestAnimationFrame(function() {
-        var scrollItems = document.querySelectorAll('.Works__scroll_item');
-        if (scrollItems && scrollItems.length > 0) {
-          var currentIndex = 0;
-          var closestDist = Infinity;
-          var centerY = window.innerHeight * 0.5;
-          scrollItems.forEach(function(el, idx) {
-            var rect = el.getBoundingClientRect();
-            var itemCenter = rect.top + rect.height * 0.5;
-            var dist = Math.abs(itemCenter - centerY);
-            if (dist < closestDist) {
-              closestDist = dist;
-              currentIndex = idx;
-            }
-          });
-          setActiveCard(currentIndex);
-        }
+        syncActiveCardFromScroll();
         scrollTicking = false;
       });
     }, { passive: true });
 
-    // Window resize handler
+    var sectionObserver = new MutationObserver(function() {
+      if (isMobile()) syncActiveCardFromScroll();
+    });
+    sectionObserver.observe(document.body, { attributes: true, attributeFilter: ['data-current_section'] });
+
     window.addEventListener('resize', function() {
       if (isMobile()) {
-        var active = document.querySelector('.Works__item.is-active');
-        if (!active) setActiveCard(0);
+        syncActiveCardFromScroll();
       } else {
-        // Restore desktop styles if resized to desktop
         var items = document.querySelectorAll('.Works__item');
         items.forEach(function(item) {
           item.style.display = '';
+          item.style.opacity = '';
+          item.style.visibility = '';
+          item.style.pointerEvents = '';
         });
       }
     });
